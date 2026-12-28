@@ -27,4 +27,5 @@ check = { cmd = "python --version && quarto --version", description = "Check tha
 # The lessons replace this placeholder with real steps.
 data = { cmd = "python scripts/make_synthetic_data.py", description = "Generate synthetic student data" }
 train = { cmd = "python scripts/train_ews.py", depends-on = ["data"], description = "Train EWS models and evaluate LOAO" }
-reproduce = [{ task = "train" }]
+report = { cmd = "quarto render reports/ews-report.qmd", depends-on = ["train"], description = "Render the Quarto report" }
+reproduce = [{ task = "report" }]

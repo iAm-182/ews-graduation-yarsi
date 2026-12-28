@@ -1,0 +1,8 @@
+project:
+  title: "Early Warning System for Graduation Risk (TI YARSI)"
+
+format:
+  html:
+    theme: cosmo
+    toc: true
+    embed-resources: true

@@ -1,0 +1,140 @@
+---
+title: "Early Warning System Kelulusan Mahasiswa Teknik Informatika Universitas YARSI"
+subtitle: "Laporan Reproducible Pipeline (Data Sintetis Default)"
+author: "Ilham Musthofa 'Ainun Najib"
+date: last-modified
+format:
+  html:
+    theme: cosmo
+    toc: true
+    embed-resources: true
+execute:
+  echo: false
+  warning: false
+---
+
+## 1. Latar Belakang
+
+Keterlambatan kelulusan dan risiko *drop out* (DO) sering baru terdeteksi pada
+semester akhir ketika ruang intervensi akademik sudah sempit. Proyek **Early
+Warning System (EWS) Kelompok X3M** dirancang untuk membantu **Dosen Pembimbing
+Akademik (DPA)** Program Studi Teknik Informatika Universitas YARSI
+mengidentifikasi mahasiswa berisiko sejak akhir semester 4 menggunakan riwayat
+Kartu Hasil Studi (KHS). Antarmuka web produksi sistem ini berjalan di
+[x3m.breakthematrix.id](https://www.google.com/search?q=https%3A%2F%2Fx3m.breakthematrix.id).
+
+## 2. Data Sintetis vs Data Privat
+
+Penelitian asli menggunakan data KHS privat semester 1–4 dari **284 mahasiswa**
+Teknik Informatika Universitas YARSI angkatan 2020–2022 (148 lulus tepat waktu
+dan 136 berisiko telat lulus/DO). Demi menjaga privasi mahasiswa, data asli
+tidak pernah dimasukkan ke repositori publik.
+
+Sebagai gantinya, pipeline publik ini dijalankan secara default pada dataset
+sintetis (`data/raw/synthetic_students.csv`, `seed=42`) yang dihasilkan oleh
+`scripts/make_synthetic_data.py` dengan schema mentah 30 kolom yang identik
+dengan template upload asli (`NPM`, `Nama`, SKS lulus & tidak lulus kumulatif
+semester 1–4, IPS semester 1–4, 15 nilai mata kuliah inti `0–100` dengan
+sebagian nilai kosong, serta `target_berisiko` berbasis aturan probabilistik).
+Untuk eksekusi lokal pada data asli, script training mendukung argumen
+`--input <path_privat>` dan `--dataset-label PRIVATE` tanpa mengubah kode.
+
+## 3. Feature Engineering
+
+Pipeline `scripts/train_ews.py` membentuk dua set fitur untuk perbandingan:
+
+1. **Model 1 — Hanya KHS (21 Fitur):** selisih SKS lulus dan tidak lulus per
+   semester (1–4), IPS semester 1–4, `total_sks_lulus_4_semester`,
+   `rasio_kelulusan_sks`, `jumlah_semester_aktif`,
+   `indikasi_semester_antara_lintas_semester`, `total_retake_mk`,
+   `ips_minimum_4_semester`, serta tren perubahan IPS (`delta_ips_2`,
+   `delta_ips_3`, `delta_ips_4`). Kolom IPK kumulatif sengaja dibuang untuk
+   menghindari redundansi dengan trajektori IPS dan SKS.
+2. **Model 2 — KHS + 15 Mata Kuliah Inti (39 Fitur):** menambahkan 15 fitur
+   ordinal 4-level (`0` = kosong/belum ambil, `1` = `<50`, `2` = `50–64`,
+   `3` = `65–74`, `4` = `>=75`) serta 3 fitur rekap (`jml_mk_gagal_DE`,
+   `jml_mk_kurang_bawah_65`, `jml_mk_baik_AB`).
+
+## 4. Arsitektur Model Stacking & Validasi LOAO
+
+Model utama menggunakan ensemble **StackingClassifier** yang menggabungkan tiga
+*base learner* dengan karakter berbeda:
+
+- `RandomForestClassifier` (`n_estimators=300`, `max_depth=6`, `class_weight="balanced"`)
+- `ExtraTreesClassifier` (`n_estimators=300`, `max_depth=6`, `class_weight="balanced"`)
+- `SVC` kernel RBF (`C=1.5`, `StandardScaler`, `class_weight="balanced"`)
+
+Probabilitas keluaran ketiganya digabungkan oleh meta-learner
+`LogisticRegression` (`C=1.0`, `class_weight="balanced"`, `cv=3`) **tanpa
+SMOTE**. Evaluasi menggunakan **Leave-One-Angkatan-Out (LOAO)** lintas angkatan
+2020, 2021, dan 2022 agar pengujian mensimulasikan prediksi pada angkatan baru
+yang belum pernah dilihat model saat pelatihan.
+
+## 5. Hasil Evaluasi LOAO (Data Sintetis)
+
+> **Catatan Transparansi:** Seluruh angka pada tabel dan ringkasan di bawah ini
+> dibaca secara programatis dari `reports/loao_metrics.csv` hasil eksekusi pada
+> **data sintetis** (`seed=42`). Angka ini membuktikan reproducibility pipeline
+> publik dan **bukan** hasil data mahasiswa asli. Sebagai konteks proyek saja,
+> evaluasi LOAO pada data privat asli ($N=284$) mencapai akurasi **94,72%**,
+> recall **95,59%**, dan ROC-AUC **98,25%**.
+
+```{python}
+#| output: asis
+from pathlib import Path
+import pandas as pd
+
+metrics_path = Path("loao_metrics.csv")
+if not metrics_path.exists():
+    metrics_path = Path("reports/loao_metrics.csv")
+
+df_metrics = pd.read_csv(metrics_path)
+
+# Cetak tabel Markdown secara programatis tanpa dependensi tabulate
+cols = list(df_metrics.columns)
+header = "| " + " | ".join(cols) + " |"
+sep = "| " + " | ".join(["---"] * len(cols)) + " |"
+rows = ["| " + " | ".join(str(v) for v in row) + " |" for row in df_metrics.values]
+print("\n".join([header, sep, *rows]))
+print()
+
+stack_rows = df_metrics[df_metrics["Model"].str.contains("Stacking", case=False)]
+print("### Ringkasan Model Stacking (Dibaca Otomatis dari CSV)\n")
+for _, r in stack_rows.iterrows():
+    print(
+        f"- **{r['Set Fitur']}:** Accuracy **{r['Accuracy (%)']}%**, "
+        f"Recall **{r['Recall (%)']}%**, Precision **{r['Precision (%)']}%**, "
+        f"F2 **{r['F2 (%)']}%**, ROC-AUC **{r['ROC-AUC (%)']}%** "
+        f"(`FN={int(r['FN'])}`, `FP={int(r['FP'])}`)."
+    )
+```
+
+
+
+## 6. Alasan Pemilihan Threshold `0,35` (Recall-First)
+
+Dalam konteks sistem peringatan dini untuk DPA, biaya **False Negative (FN)**
+(mahasiswa yang sebenarnya berisiko telat lulus/DO tetapi diprediksi aman)
+jauh lebih tinggi daripada **False Positive (FP)** (mahasiswa yang sebenarnya
+aman tetapi masuk daftar pemantauan DPA). Menurunkan ambang keputusan dari
+default `0,50` menjadi **`0,35`** secara sengaja memprioritaskan *Recall* dan
+skor $F_2$ agar sebanyak mungkin mahasiswa berisiko terjaring lebih awal untuk
+pendampingan akademik.
+
+## 7. Keterbatasan
+
+- **Cakupan satu program studi:** Skema fitur mata kuliah inti dan distribusi
+  SKS disusun khusus untuk Program Studi Teknik Informatika Universitas YARSI
+  dan tidak dapat langsung digeneralisasi ke program studi atau universitas
+  lain tanpa pemetaan kurikulum dan validasi ulang.
+- **Data sintetis pada repo publik:** Hasil reproduksi default menggunakan data
+  sintetis demi perlindungan privasi; angka performa operasional hanya valid
+  jika dievaluasi pada data institusional privat yang sesuai.
+
+## 8. Kesimpulan
+
+Pipeline EWS Kelulusan TI YARSI telah berjalan secara *end-to-end* dan
+*reproducible* melalui Pixi—mulai dari pembangkitan data sintetis ber-schema
+identik, *feature engineering* 21 dan 39 fitur, validasi LOAO lintas angkatan
+dengan model Stacking (*threshold* `0,35` *recall-first*), hingga pembaruan
+laporan Quarto secara otomatis dari artefak CSV hasil training.
