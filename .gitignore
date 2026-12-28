@@ -32,3 +32,8 @@ reports/*_files/
 __pycache__/
 .DS_Store
 Thumbs.db
+
+models/*.joblib
+reports/*.png
+reports/loao_metrics.csv
+reports/loao_summary.md
