@@ -1,5 +1,7 @@
 # Early Warning System for Graduation Risk (TI YARSI)
 
+[![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25732463-blue.svg)](https://doi.org/10.5281/zenodo.25732463)
+
 Reproducible machine learning pipeline for the Kelompok X3M Early Warning
 System (EWS) project, developed to help Academic Advisors (Dosen Pembimbing
 Akademik) at the Informatics Engineering study program, Universitas YARSI,
@@ -115,7 +117,7 @@ archival release DOI is minted, please cite this repository as:
 
 > Ilham Musthofa 'Ainun Najib (2026). *Early Warning System for Graduation
 > Risk (TI YARSI): Reproducible ML Pipeline*. GitHub repository:
-> `https://github.com/iAm-182/ews-graduation-yarsi` (DOI pending release).
+> `https://github.com/iAm-182/ews-graduation-yarsi` (https://doi.org/10.5281/zenodo.25732463).
 
 ## License
 
