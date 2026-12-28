@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it as below."
+title: "EWS Graduation Early Warning YARSI"
+abstract: "Early warning system classifying on-time vs late graduation from semester 1-4 grades, Informatics Engineering program, Universitas YARSI"
+type: software
+authors:
+  - given-names: "Ilham Musthofa"
+    family-names: "'Ainun Najib"
+    email: "ilamdoblay@gmail.com"
+repository-code: "https://github.com/iAm-182/ews-graduation-yarsi"
+license: MIT
+version: 0.1.0
+date-released: "2026-12-28"
