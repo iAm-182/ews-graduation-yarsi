@@ -16,9 +16,15 @@ ipykernel = ">=7"
 pandas = ">=2"
 matplotlib = ">=3.9"
 papermill = ">=2.6"   # Quarto needs it for report parameters (-P)
+scikit-learn = ">=1.10.0,<2"
+numpy = ">=2.5.5,<3"
+imbalanced-learn = ">=0.14.2,<0.15"
+joblib = ">=1.6.0,<2"
 
 [tasks]
 check = { cmd = "python --version && quarto --version", description = "Check that the tools work" }
 # `reproduce` must rebuild every result from the raw data with one command.
 # The lessons replace this placeholder with real steps.
-reproduce = { cmd = "python -c \"print('Nothing to reproduce yet: add your steps to the reproduce task in pixi.toml')\"", description = "Rebuild all results from raw data" }
+data = { cmd = "python scripts/make_synthetic_data.py", description = "Generate synthetic student data" }
+train = { cmd = "python scripts/train_ews.py", depends-on = ["data"], description = "Train EWS models and evaluate LOAO" }
+reproduce = [{ task = "train" }]
